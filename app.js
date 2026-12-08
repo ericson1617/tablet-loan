@@ -5,7 +5,7 @@
   const API = qs.get("api") || CFG.API_URL || "";
   const DEMO = !API;
   const S = { free:"可借用", borrowed:"借用中", long:"長期借用", repair:"報修中", unknown:"未知", scrap:"報廢" };
-  const ORDER = ["free","borrowed","long","repair","unknown","scrap"];
+  const ORDER = ["free","borrowed","repair","unknown","scrap"];
   const $ = s => document.querySelector(s);
   const esc = s => String(s ?? "").replace(/[&<>"']/g, c => ({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
 
@@ -50,7 +50,7 @@
       const set = (i, o) => Object.assign(d[i], o);
       set(2, { status:"borrowed", borrower:"王小明老師", since:today() });
       set(5, { status:"repair", note:"螢幕破裂，12/5 送修" });
-      set(8, { status:"long", borrower:"特教班", since:today(-30), due:today(-2) });
+      set(8, { status:"borrowed", borrower:"特教班", since:today(-30), due:today(-2) });
       set(14, { status:"unknown", note:"上次盤點沒看到" });
       set(18, { status:"borrowed", borrower:"801 林同學", since:today(), due:today(3), note:"附充電線" });
       d.push({ cart:"A車・一樓多功能教室", slot:"報廢1", label:"S25", id:"CS25", os:"iPad6", mdm:"無", status:"scrap", borrower:"", since:"", due:"", note:"電池膨脹", updated:"" });
@@ -134,23 +134,18 @@
 
   function card(x){
     let person = "", meta = "";
-    if (x.status === "free") person = `<span style="color:var(--free)">在車上</span>`;
-    if (x.status === "unknown") person = `<span style="color:var(--unknown)">❓ 位置不明</span>`;
-    if (x.status === "repair") person = `<span style="color:var(--repair)">🔧 維修中</span>`;
-    if (x.status === "scrap") person = `<span style="color:var(--scrap)">🗑 已報廢</span>`;
     if (x.status === "borrowed" || x.status === "long"){
       person = `👤 ${esc(x.borrower || "（未填借用人）")}`;
       if (isLate(x)) meta = `<div class="meta late">⚠ 逾期 ${daysBetween(x.due, today())} 天（應 ${md(x.due)} 還）</div>`;
       else if (x.due) meta = `<div class="meta">${x.due === today() ? "今天歸還" : `預計 ${md(x.due)} 歸還`}</div>`;
       else meta = `<div class="meta">${x.since ? `${md(x.since)} 借出・` : ""}歸還日未定</div>`;
     }
-    const slot = /^\d+$/.test(x.slot) ? `欄位 <b>${esc(x.slot)}</b>` : `<b>${esc(x.slot)}</b>`;
-    const dev = [slot, x.label && `標籤 <b>${esc(x.label)}</b>`, [x.os, x.mdm && x.mdm !== "無" ? x.mdm : ""].filter(Boolean).map(esc).join("・")].filter(Boolean).join("・");
+    const dev = [x.label && `標籤 <b>${esc(x.label)}</b>`, [x.os, x.mdm && x.mdm !== "無" ? x.mdm : ""].filter(Boolean).map(esc).join("・")].filter(Boolean).join("・");
     const note = x.note ? `<div class="note">📝 ${esc(x.note)}</div>` : `<div class="note empty">＋ 備註</div>`;
     return `<button class="pc ${x.status}" data-key="${esc(keyOf(x))}">
       <div class="top"><span class="num">${esc(nameOf(x))}</span><span class="tag">${S[x.status]}</span></div>
       <div class="dev">${dev}</div>
-      <div class="person">${person}</div>${meta}${note}</button>`;
+      ${person ? `<div class="person">${person}</div>` : ""}${meta}${note}</button>`;
   }
 
   /* ---------- 編輯單台（key 空白＝新增） ---------- */
@@ -161,9 +156,9 @@
     curKey = key || "";
     const v = x || { cart: cart !== "all" ? cart : (cartOrder[0] || ""), slot:"", label:"", id:"", os:"", mdm:"", status:"free", borrower:"", since:"", due:"", note:"" };
     $("#eId").textContent = x ? nameOf(x) : "新增平板";
-    $("#eWhere").textContent = x ? `${x.cart}・${/^\d+$/.test(x.slot) ? "欄位 " : ""}${x.slot}` : "先填下面的設備資料";
+    $("#eWhere").textContent = x ? x.cart : "先填下面的設備資料";
     $("#eBorrower").value = v.borrower; $("#eSince").value = v.since; $("#eDue").value = v.due; $("#eNote").value = v.note;
-    $("#dCart").value = v.cart; $("#dSlot").value = v.slot; $("#dLabel").value = v.label; $("#dId").value = v.id; $("#dOs").value = v.os; $("#dMdm").value = v.mdm;
+    $("#dCart").value = v.cart; $("#dLabel").value = v.label; $("#dId").value = v.id; $("#dOs").value = v.os; $("#dMdm").value = v.mdm;
     $("#eDev").open = !x; $("#eDel").hidden = !x; resetDel();
     $("#eErr").textContent = "";
     setStatus(v.status);
@@ -181,11 +176,14 @@
   }
   async function saveEdit(status){
     status = status || curStatus;
-    let slot = $("#dSlot").value.trim(); if (/^\d$/.test(slot)) slot = "0" + slot;
-    const x = { cart:$("#dCart").value.trim(), slot, label:$("#dLabel").value.trim(), id:$("#dId").value.trim(), os:$("#dOs").value.trim(), mdm:$("#dMdm").value.trim(),
+    const cartV = $("#dCart").value.trim(), old = items.find(o => keyOf(o) === curKey);
+    /* 欄位不顯示，但仍當作每台的識別：新增或換車時自動排到那台車的最後一號 */
+    let slot = old && old.cart === cartV ? old.slot : "";
+    if (!slot){ const n = items.filter(o => o.cart === cartV && /^\d+$/.test(o.slot)).reduce((m, o) => Math.max(m, +o.slot), 0); slot = pad(n + 1); }
+    const x = { cart:cartV, slot, label:$("#dLabel").value.trim(), id:$("#dId").value.trim(), os:$("#dOs").value.trim(), mdm:$("#dMdm").value.trim(),
                 status, borrower:$("#eBorrower").value.trim(), since:$("#eSince").value, due:$("#eDue").value, note:$("#eNote").value.trim() };
-    if (!x.cart || !x.slot){ $("#eDev").open = true; return err("#eErr", "請在設備資料填平板車和欄位"); }
-    if (status === "borrowed" || status === "long"){
+    if (!x.cart){ $("#eDev").open = true; return err("#eErr", "請在設備資料填平板車"); }
+    if (status === "borrowed"){
       if (!x.borrower) return err("#eErr", "請填借用人");
       if (x.due && x.since && x.due < x.since) return err("#eErr", "歸還日期比借出日期還早");
     }

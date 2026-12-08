@@ -44,7 +44,7 @@ header .wrap{display:flex;align-items:center;gap:14px;height:68px}
 .chip .dot{width:14px;height:14px;border-radius:50%}
 .chip b{font-size:18px}
 .chip.on{border-color:currentColor}
-.chip[data-f=all]{color:var(--ink)} .chip[data-f=all] .dot{background:conic-gradient(var(--free) 0 17%,var(--borrowed) 0 34%,var(--long) 0 50%,var(--repair) 0 67%,var(--unknown) 0 84%,var(--scrap) 0)}
+.chip[data-f=all]{color:var(--ink)} .chip[data-f=all] .dot{background:conic-gradient(var(--free) 0 25%,var(--borrowed) 0 50%,var(--repair) 0 75%,var(--unknown) 0)}
 .chip[data-f=free]{color:var(--free)} .chip[data-f=free] .dot{background:var(--free)}
 .chip[data-f=unknown]{color:var(--unknown)} .chip[data-f=unknown] .dot{background:var(--unknown)}
 .chip[data-f=borrowed]{color:var(--borrowed-ink)} .chip[data-f=borrowed] .dot{background:var(--borrowed)}
@@ -92,7 +92,7 @@ label.f{display:block;font-size:14px;color:var(--sub);margin:14px 0 6px}
 .in{width:100%;border:1px solid #d1d5db;border-radius:10px;padding:10px 12px;background:#fff}
 .in:focus{outline:2px solid #93c5fd;border-color:#93c5fd}
 textarea.in{min-height:84px;resize:vertical}
-.st{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.st{display:grid;grid-template-columns:repeat(5,1fr);gap:8px}
 .st button{border:2px solid var(--line);background:#fff;border-radius:12px;padding:12px 4px;font-weight:700;font-size:15px;color:var(--c)}
 .st button.on{background:var(--c);border-color:var(--c);color:#fff}
 .st .free{--c:var(--free)} .st .borrowed{--c:var(--borrowed)} .st .borrowed:not(.on){color:var(--borrowed-ink)} .st .borrowed.on{color:#422006} .st .long{--c:var(--long)} .st .repair{--c:var(--repair)} .st .unknown{--c:var(--unknown)}
@@ -190,7 +190,6 @@ textarea.in{min-height:84px;resize:vertical}
       <div class="st" id="eSt">
         <button class="free" data-s="free">可借用</button>
         <button class="borrowed" data-s="borrowed">借用中</button>
-        <button class="long" data-s="long">長期借用</button>
         <button class="repair" data-s="repair">報修中</button>
         <button class="unknown" data-s="unknown">未知</button>
         <button class="scrap" data-s="scrap">報廢</button>
@@ -210,11 +209,8 @@ textarea.in{min-height:84px;resize:vertical}
       <textarea class="in" id="eNote" placeholder="例：螢幕有裂痕、充電孔鬆動、送修單號 A123…"></textarea>
 
       <details class="devbox" id="eDev">
-        <summary>🔧 設備資料（平板車、欄位、編號、系統）</summary>
-        <div class="row2">
-          <div><label class="f">平板車</label><input class="in" id="dCart" list="cartList" placeholder="例：A車・一樓多功能教室"></div>
-          <div><label class="f">欄位</label><input class="in" id="dSlot" placeholder="例：01"></div>
-        </div>
+        <summary>🔧 設備資料（平板車、編號、系統）</summary>
+        <label class="f">平板車</label><input class="in" id="dCart" list="cartList" placeholder="例：A車・一樓多功能教室">
         <div class="row2">
           <div><label class="f">標籤紙</label><input class="in" id="dLabel" placeholder="例：S2"></div>
           <div><label class="f">載具編號</label><input class="in" id="dId" placeholder="例：CS02"></div>
@@ -256,6 +252,6 @@ textarea.in{min-height:84px;resize:vertical}
 <div class="toast" id="toast"></div>
 
 <script src="config.js?v=1"></script>
-<script src="app.js?v=1"></script>
+<script src="app.js?v=2"></script>
 </body>
 </html>
