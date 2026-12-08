@@ -75,7 +75,20 @@
         if (i < 0) d.push(nx); else d[i] = nx;
         log.push({ time:now, key:keyOf(nx), id:nameOf(nx), action:act, status:S[nx.status], borrower:nx.borrower, due:nx.due, note:nx.note });
       } else if (action === "remove"){
+        const gone = d.find(o => keyOf(o) === extra.key);
         d = d.filter(o => keyOf(o) !== extra.key);
+        if (gone) log.push({ time:now, key:extra.key, id:nameOf(gone), action:"刪除平板", status:S[gone.status], borrower:gone.borrower, due:gone.due, note:gone.note, item:gone });
+      } else if (action === "deleted" || action === "restore"){
+        const have = new Set(d.map(keyOf)), seen = new Set(), out = [];
+        for (let i = log.length - 1; i >= 0 && out.length < 40; i--){ const l = log[i]; if (seen.has(l.key)) continue; seen.add(l.key);
+          if (l.action === "刪除平板" && !have.has(l.key) && l.item) out.push({ ...l.item, key:l.key, time:l.time, status:l.status }); }
+        if (action === "deleted") return { deleted:out };
+        const g = out.find(o => o.key === extra.key); if (!g) throw new Error("找不到這台的刪除紀錄（可能已經復原了）");
+        const st = Object.keys(S).find(k => S[k] === g.status) || "free";
+        let slot = g.slot;
+        if (d.some(o => o.cart === g.cart && o.slot === slot)) slot = pad(d.filter(o => o.cart === g.cart && /^\d+$/.test(o.slot)).reduce((m, o) => Math.max(m, +o.slot), 0) + 1);
+        const nx = { cart:g.cart, slot, label:g.label, id:g.id, os:g.os, mdm:g.mdm, status:st, borrower:g.borrower, since:g.since, due:g.due, note:g.note, updated:now };
+        d.push(nx); log.push({ time:now, key:keyOf(nx), id:nameOf(nx), action:"復原平板", status:S[st], borrower:nx.borrower, due:nx.due, note:nx.note });
       } else if (action === "log"){
         return { log: log.filter(l => l.key === extra.key).slice(-40).reverse() };
       }
@@ -199,7 +212,7 @@
   async function delCur(){
     const b = $("#eDel");
     if (!b.dataset.sure){ b.dataset.sure = 1; b.textContent = "再按一次確定刪除"; b.style.cssText = "background:#dc2626;color:#fff;border-color:#dc2626"; return; }
-    try { const j = await call("remove", { key:curKey }); setItems(j.tablets); render(); hide("#mEdit"); toast("已刪除"); }
+    try { const j = await call("remove", { key:curKey }); setItems(j.tablets); render(); hide("#mEdit"); toast("已刪除，右上「🗑 最近刪除」可以復原"); }
     catch(e){ err("#eErr", e.message); }
   }
   async function loadHist(){
@@ -208,6 +221,22 @@
       const j = await call("log", { key:curKey });
       ul.innerHTML = (j.log || []).map(l => `<li><b>${esc(l.action)}</b>${l.borrower ? "：" + esc(l.borrower) : ""}${l.due ? `（預計 ${md(l.due)}）` : ""}<br><small>${esc(l.time)}${l.note ? "・" + esc(l.note) : ""}</small></li>`).join("") || "<li>還沒有紀錄</li>";
     } catch(e){ ul.innerHTML = `<li>${esc(e.message)}</li>`; }
+  }
+
+  /* ---------- 最近刪除＋復原 ---------- */
+  async function openDeleted(){
+    show("#mDeleted"); $("#dErr").textContent = "";
+    const box = $("#dList"); box.innerHTML = `<span class="hint">讀取中…</span>`;
+    try {
+      const list = (await call("deleted")).deleted || [];
+      box.innerHTML = list.length ? list.map(l => `<div class="drow"><div><b>${esc(l.id || (l.label ? "標籤 " + l.label : "未編號"))}</b> <small>${esc(cartShort(l.cart))}・${esc(l.status || "")}${l.borrower ? "・" + esc(l.borrower) : ""}${l.note ? "・📝" + esc(l.note) : ""}</small><br><small>${esc(l.time)} 刪除</small></div><button class="btn" data-restore="${esc(l.key)}">↩ 復原</button></div>`).join("")
+        : `<span class="hint">最近沒有刪除的平板</span>`;
+    } catch(e){ box.innerHTML = `<span class="hint">${/不認得/.test(e.message) ? "後台還是舊版，請到 Apps Script 更新並重新部署（新版本）後才能復原。" : esc(e.message)}</span>`; }
+  }
+  async function restoreOne(b){
+    b.disabled = true; b.textContent = "復原中…";
+    try { const j = await call("restore", { key:b.dataset.restore }); setItems(j.tablets); render(); openDeleted(); toast("已復原"); }
+    catch(e){ err("#dErr", e.message); b.disabled = false; b.textContent = "↩ 復原"; }
   }
 
   /* ---------- 登入 ---------- */
@@ -221,12 +250,12 @@
   }
   function logout(msg){
     store("tl-pass", null); pass = "";
-    $("#app").hidden = true; $("#btnAdd").hidden = $("#btnLogout").hidden = true;
+    $("#app").hidden = true; $("#btnAdd").hidden = $("#btnDeleted").hidden = $("#btnLogout").hidden = true;
     $("#loginBox").hidden = false; $("#lgPass").value = ""; $("#lgErr").textContent = msg || "";
   }
   function enter(){
     $("#loginBox").hidden = true; $("#app").hidden = false;
-    $("#btnAdd").hidden = false; $("#btnLogout").hidden = DEMO;
+    $("#btnAdd").hidden = $("#btnDeleted").hidden = false; $("#btnLogout").hidden = DEMO;
     render();
   }
 
@@ -255,6 +284,7 @@
     const pc = t.closest(".pc"); if (pc){ openEdit(pc.dataset.key); return; }
     if (t.closest("[data-close]") || t.classList.contains("mask")){ t.closest(".mask").classList.remove("show"); return; }
     const sb = t.closest("#eSt button"); if (sb){ setStatus(sb.dataset.s); return; }
+    const rs = t.closest("[data-restore]"); if (rs){ restoreOne(rs); return; }
     const q = t.closest("#eQuick button");
     if (q){ $("#eDue").value = q.dataset.none !== undefined ? "" : q.dataset.term !== undefined ? termEnd() : today(+q.dataset.d); return; }
   });
@@ -269,6 +299,7 @@
   $("#cOk").onclick = () => { hide("#mConfirm"); $("#eBorrower").value = ""; $("#eSince").value = ""; $("#eDue").value = ""; saveEdit("free"); };
   $("#eHist").addEventListener("toggle", e => { if (e.target.open) loadHist(); });
   $("#btnAdd").onclick = () => openEdit("");
+  $("#btnDeleted").onclick = openDeleted;
   $("#btnLogout").onclick = () => logout();
   $("#lgGo").onclick = login;
   $("#lgPass").onkeydown = e => { if (e.key === "Enter") login(); };
