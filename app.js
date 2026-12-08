@@ -20,7 +20,7 @@
   const daysBetween = (a, b) => Math.round((Date.parse(b) - Date.parse(a)) / 864e5);
   const isLate = x => (x.status === "long" || x.status === "borrowed") && x.due && x.due < today();
   const keyOf = x => `${x.cart}|${x.slot}`;
-  const nameOf = x => x.id || (x.label ? `標籤 ${x.label}` : "未編號");
+  const nameOf = x => x.id || x.label || "未編號";
   const cartShort = c => String(c).split(/[・·]/)[0];
   const cartPlace = c => String(c).split(/[・·]/).slice(1).join("・");
 
@@ -153,7 +153,7 @@
       else if (x.due) meta = `<div class="meta">${x.due === today() ? "今天歸還" : `預計 ${md(x.due)} 歸還`}</div>`;
       else meta = `<div class="meta">${x.since ? `${md(x.since)} 借出・` : ""}歸還日未定</div>`;
     }
-    const dev = [x.label && `標籤 <b>${esc(x.label)}</b>`, [x.os, x.mdm && x.mdm !== "無" ? x.mdm : ""].filter(Boolean).map(esc).join("・")].filter(Boolean).join("・");
+    const dev = [x.label && x.id && `標籤 <b>${esc(x.label)}</b>`, [x.os, x.mdm && x.mdm !== "無" ? x.mdm : ""].filter(Boolean).map(esc).join("・")].filter(Boolean).join("・");
     const note = x.note ? `<div class="note">📝 ${esc(x.note)}</div>` : `<div class="note empty">＋ 備註</div>`;
     return `<button class="pc ${x.status}" data-key="${esc(keyOf(x))}">
       <div class="top"><span class="num">${esc(nameOf(x))}</span><span class="tag">${S[x.status]}</span></div>
@@ -229,7 +229,7 @@
     const box = $("#dList"); box.innerHTML = `<span class="hint">讀取中…</span>`;
     try {
       const list = (await call("deleted")).deleted || [];
-      box.innerHTML = list.length ? list.map(l => `<div class="drow"><div><b>${esc(l.id || (l.label ? "標籤 " + l.label : "未編號"))}</b> <small>${esc(cartShort(l.cart))}・${esc(l.status || "")}${l.borrower ? "・" + esc(l.borrower) : ""}${l.note ? "・📝" + esc(l.note) : ""}</small><br><small>${esc(l.time)} 刪除</small></div><button class="btn" data-restore="${esc(l.key)}">↩ 復原</button></div>`).join("")
+      box.innerHTML = list.length ? list.map(l => `<div class="drow"><div><b>${esc(l.id || l.label || "未編號")}</b> <small>${esc(cartShort(l.cart))}・${esc(l.status || "")}${l.borrower ? "・" + esc(l.borrower) : ""}${l.note ? "・📝" + esc(l.note) : ""}</small><br><small>${esc(l.time)} 刪除</small></div><button class="btn" data-restore="${esc(l.key)}">↩ 復原</button></div>`).join("")
         : `<span class="hint">最近沒有刪除的平板</span>`;
     } catch(e){ box.innerHTML = `<span class="hint">${/不認得/.test(e.message) ? "後台還是舊版，請到 Apps Script 更新並重新部署（新版本）後才能復原。" : esc(e.message)}</span>`; }
   }
