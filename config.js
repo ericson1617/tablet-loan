@@ -3,5 +3,5 @@
    留空的話會進入「示範模式」：資料只存在這台電腦的瀏覽器裡，方便先試用。 */
 window.TABLET_CONFIG = {
   TITLE: "北政國中-平板管理",
-  API_URL: ""
+  API_URL: "https://script.google.com/macros/s/AKfycbzQ5UQAK96i-v7QhL38Zh2NzOGZTaDmI2tvC1ZwCFhYEiv2Xd3bnJGEHx4aVl55Dxn-/exec"
 };
