@@ -177,6 +177,7 @@
     $("#eBorrower").value = v.borrower; $("#eSince").value = v.since; $("#eDue").value = v.due; $("#eNote").value = v.note;
     $("#dCart").value = v.cart; $("#dLabel").value = v.label; $("#dId").value = v.id; $("#dOs").value = v.os; $("#dMdm").value = v.mdm;
     $("#eDev").open = !x; $("#eDel").hidden = !x; resetDel();
+    $("#eDev").hidden = !!(x && isKey(x.cart));
     $("#eErr").textContent = "";
     setStatus(v.status);
     const h = $("#eHist"); h.hidden = !x; h.open = false; h.querySelector("ul").innerHTML = "";
