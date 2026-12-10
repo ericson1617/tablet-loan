@@ -22,6 +22,8 @@
   const keyOf = x => `${x.cart}|${x.slot}`;
   const nameOf = x => x.id || x.label || "未編號";
   const cartShort = c => String(c).split(/[・·]/)[0];
+  const isKey = c => /^鑰匙/.test(String(c));
+  const inView = x => cart === "all" ? !isKey(x.cart) : x.cart === cart;
   const cartPlace = c => String(c).split(/[・·]/).slice(1).join("・");
 
   let items = [], cartOrder = [];
@@ -47,6 +49,7 @@
       const add = (c, pre, n, os, mdm) => { for (let i = 1; i <= n; i++) d.push({ cart:c, slot:pad(i), label:`S${i+1}`, id:`${pre}${pad(i+1)}`, os, mdm, status:"free", borrower:"", since:"", due:"", note:"", updated:"" }); };
       add("A車・一樓多功能教室", "CS", 12, "iPad6", "無");
       add("D車・三樓藝文教室", "pcjh-", 12, "iPad9", "SUDO");
+      ["3樓C車","3樓D車","3樓NB車","1樓A車","1樓E車"].forEach((k, i) => d.push({ cart:"鑰匙・各平板車鑰匙", slot:pad(i+1), label:"", id:k, os:"", mdm:"", status:"free", borrower:"", since:"", due:"", note:"", updated:"" }));
       const set = (i, o) => Object.assign(d[i], o);
       set(2, { status:"borrowed", borrower:"王小明老師", since:today() });
       set(5, { status:"repair", note:"螢幕破裂，12/5 送修" });
@@ -108,9 +111,9 @@
 
   /* ---------- 畫面 ---------- */
   function render(){
-    $("#carts").innerHTML = [["all", "全部", items.filter(x => x.status !== "scrap").length], ...cartOrder.map(c => [c, cartShort(c), items.filter(x => x.cart === c && x.status !== "scrap").length])]
+    $("#carts").innerHTML = [["all", "全部平板", items.filter(x => x.status !== "scrap" && !isKey(x.cart)).length], ...cartOrder.map(c => [c, isKey(c) ? "🔑 " + cartShort(c) : cartShort(c), items.filter(x => x.cart === c && x.status !== "scrap").length])]
       .map(([k, t, n]) => `<button class="cart ${cart===k?"on":""}" data-cart="${esc(k)}">${esc(t)}<small>${n}</small></button>`).join("");
-    const pool = items.filter(x => cart === "all" || x.cart === cart);
+    const pool = items.filter(inView);
     const count = { all:pool.filter(x => x.status !== "scrap").length, overdue:pool.filter(isLate).length };
     ORDER.forEach(s => count[s] = pool.filter(x => x.status === s).length);
     const chips = [["all","全部"], ...ORDER.filter(s => s !== "scrap" || count.scrap).map(s => [s, S[s]])];
@@ -133,14 +136,14 @@
     }
     const k = keyword.toLowerCase();
     const show = items.filter(x =>
-      (cart === "all" || x.cart === cart) &&
+      inView(x) &&
       (filter === "all" ? x.status !== "scrap" : filter === "overdue" ? isLate(x) : x.status === filter) &&
       (!k || [x.id, x.label, x.borrower, x.note, x.os, x.slot].some(v => String(v).toLowerCase().includes(k))));
     if (!show.length){ $("#list").innerHTML = `<div class="grid"><div class="empty-all">沒有符合的平板</div></div>`; return; }
     $("#list").innerHTML = cartOrder.filter(c => show.some(x => x.cart === c)).map(c => {
       const mine = show.filter(x => x.cart === c), total = items.filter(x => x.cart === c && x.status !== "scrap").length;
       const free = items.filter(x => x.cart === c && x.status === "free").length;
-      return `<div class="sec"><h3>${esc(cartShort(c))}</h3><span>${esc(cartPlace(c))}・可借用 ${free} / ${total} 台</span></div>
+      return `<div class="sec"><h3>${esc(cartShort(c))}</h3><span>${esc(cartPlace(c))}・可借用 ${free} / ${total} ${isKey(c) ? "把" : "台"}</span></div>
         <div class="grid">${mine.map(card).join("")}</div>`;
     }).join("");
   }
@@ -156,7 +159,7 @@
     const dev = [x.label && x.id && `標籤 <b>${esc(x.label)}</b>`, [x.os, x.mdm && x.mdm !== "無" ? x.mdm : ""].filter(Boolean).map(esc).join("・")].filter(Boolean).join("・");
     const note = x.note ? `<div class="note">📝 ${esc(x.note)}</div>` : `<div class="note empty">＋ 備註</div>`;
     return `<button class="pc ${x.status}" data-key="${esc(keyOf(x))}">
-      <div class="top"><span class="num">${esc(nameOf(x))}</span><span class="tag">${S[x.status]}</span></div>
+      <div class="top"><span class="num">${isKey(x.cart) ? "🔑 " : ""}${esc(nameOf(x))}</span><span class="tag">${S[x.status]}</span></div>
       <div class="dev">${dev}</div>
       ${person ? `<div class="person">${person}</div>` : ""}${meta}${note}</button>`;
   }
@@ -167,8 +170,9 @@
     const x = key ? items.find(o => keyOf(o) === key) : null;
     if (key && !x) return;
     curKey = key || "";
-    const v = x || { cart: cart !== "all" ? cart : (cartOrder[0] || ""), slot:"", label:"", id:"", os:"", mdm:"", status:"free", borrower:"", since:"", due:"", note:"" };
+    const v = x || { cart: cart !== "all" ? cart : (cartOrder.find(c => !isKey(c)) || ""), slot:"", label:"", id:"", os:"", mdm:"", status:"free", borrower:"", since:"", due:"", note:"" };
     $("#eId").textContent = x ? nameOf(x) : "新增平板";
+    $("#eIcon").textContent = x && isKey(x.cart) ? "🔑" : "📱";
     $("#eWhere").textContent = x ? x.cart : "先填下面的設備資料";
     $("#eBorrower").value = v.borrower; $("#eSince").value = v.since; $("#eDue").value = v.due; $("#eNote").value = v.note;
     $("#dCart").value = v.cart; $("#dLabel").value = v.label; $("#dId").value = v.id; $("#dOs").value = v.os; $("#dMdm").value = v.mdm;
