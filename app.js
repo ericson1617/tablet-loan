@@ -23,6 +23,9 @@
   const nameOf = x => x.id || x.label || "未編號";
   const cartShort = c => String(c).split(/[・·]/)[0];
   const isKey = c => /^鑰匙/.test(String(c));
+  /* 鑰匙用自己的說法：在架上／借出中／找不到；鑰匙不會報修或報廢 */
+  const KS = { free:"在架上", borrowed:"借出中", unknown:"找不到", repair:"報修中", scrap:"報廢" };
+  const L = (st, key) => (key ? KS : S)[st];
   const inView = x => cart === "all" ? !isKey(x.cart) : x.cart === cart;
   const cartPlace = c => String(c).split(/[・·]/).slice(1).join("・");
 
@@ -116,7 +119,8 @@
     const pool = items.filter(inView);
     const count = { all:pool.filter(x => x.status !== "scrap").length, overdue:pool.filter(isLate).length };
     ORDER.forEach(s => count[s] = pool.filter(x => x.status === s).length);
-    const chips = [["all","全部"], ...ORDER.filter(s => s !== "scrap" || count.scrap).map(s => [s, S[s]])];
+    const keyView = isKey(cart);
+    const chips = [["all","全部"], ...ORDER.filter(s => keyView ? ["free","borrowed","unknown"].includes(s) : s !== "scrap" || count.scrap).map(s => [s, L(s, keyView)])];
     if (count.overdue) chips.push(["overdue","⚠ 已逾期"]);
     if ((filter === "overdue" && !count.overdue) || (filter === "scrap" && !count.scrap)) filter = "all";
     $("#bar").innerHTML = chips.map(([k, t]) =>
@@ -143,7 +147,7 @@
     $("#list").innerHTML = cartOrder.filter(c => show.some(x => x.cart === c)).map(c => {
       const mine = show.filter(x => x.cart === c), total = items.filter(x => x.cart === c && x.status !== "scrap").length;
       const free = items.filter(x => x.cart === c && x.status === "free").length;
-      return `<div class="sec"><h3>${esc(cartShort(c))}</h3><span>${esc(cartPlace(c))}・可借用 ${free} / ${total} ${isKey(c) ? "把" : "台"}</span></div>
+      return `<div class="sec"><h3>${esc(cartShort(c))}</h3><span>${isKey(c) ? "" : esc(cartPlace(c)) + "・"}${isKey(c) ? `在架上 ${free} / ${total} 把` : `可借用 ${free} / ${total} 台`}</span></div>
         <div class="grid">${mine.map(card).join("")}</div>`;
     }).join("");
   }
@@ -154,18 +158,18 @@
       person = `👤 ${esc(x.borrower || "（未填借用人）")}`;
       if (isLate(x)) meta = `<div class="meta late">⚠ 逾期 ${daysBetween(x.due, today())} 天（應 ${md(x.due)} 還）</div>`;
       else if (x.due) meta = `<div class="meta">${x.due === today() ? "今天歸還" : `預計 ${md(x.due)} 歸還`}</div>`;
-      else meta = `<div class="meta">${x.since ? `${md(x.since)} 借出・` : ""}歸還日未定</div>`;
+      else meta = isKey(x.cart) ? (x.since ? `<div class="meta">${md(x.since)} 借出</div>` : "") : `<div class="meta">${x.since ? `${md(x.since)} 借出・` : ""}歸還日未定</div>`;
     }
     const dev = [x.label && x.id && `標籤 <b>${esc(x.label)}</b>`, [x.os, x.mdm && x.mdm !== "無" ? x.mdm : ""].filter(Boolean).map(esc).join("・")].filter(Boolean).join("・");
     const note = x.note ? `<div class="note">📝 ${esc(x.note)}</div>` : `<div class="note empty">＋ 備註</div>`;
     return `<button class="pc ${x.status}" data-key="${esc(keyOf(x))}">
-      <div class="top"><span class="num">${isKey(x.cart) ? "🔑 " : ""}${esc(nameOf(x))}</span><span class="tag">${S[x.status]}</span></div>
+      <div class="top"><span class="num">${isKey(x.cart) ? "🔑 " : ""}${esc(nameOf(x))}</span><span class="tag">${L(x.status, isKey(x.cart))}</span></div>
       <div class="dev">${dev}</div>
       ${person ? `<div class="person">${person}</div>` : ""}${meta}${note}</button>`;
   }
 
   /* ---------- 編輯單台（key 空白＝新增） ---------- */
-  let curKey = "", curStatus = "free";
+  let curKey = "", curStatus = "free", curIsKey = false;
   function openEdit(key){
     const x = key ? items.find(o => keyOf(o) === key) : null;
     if (key && !x) return;
@@ -173,7 +177,13 @@
     const v = x || { cart: cart !== "all" ? cart : (cartOrder.find(c => !isKey(c)) || ""), slot:"", label:"", id:"", os:"", mdm:"", status:"free", borrower:"", since:"", due:"", note:"" };
     $("#eId").textContent = x ? nameOf(x) : "新增平板";
     $("#eIcon").textContent = x && isKey(x.cart) ? "🔑" : "📱";
-    $("#eWhere").textContent = x ? x.cart : "先填下面的設備資料";
+    const isK = !!(x && isKey(x.cart)); curIsKey = isK;
+    $("#eWhere").textContent = x ? (isK ? "平板車鑰匙" : x.cart) : "先填下面的設備資料";
+    document.querySelectorAll("#eSt button").forEach(b => { b.textContent = L(b.dataset.s, isK); b.hidden = isK && !["free","borrowed","unknown"].includes(b.dataset.s); });
+    $("#eSt").style.gridTemplateColumns = isK ? "repeat(3,1fr)" : "";
+    $("#eWhoLbl").textContent = isK ? "借用人" : "借用人（老師或學生）";
+    $("#eDueBox").hidden = isK; $("#eQuick").style.display = isK ? "none" : "";
+    $("#eHistT").textContent = isK ? "📜 這把鑰匙的借用紀錄" : "📜 這台的借用紀錄";
     $("#eBorrower").value = v.borrower; $("#eSince").value = v.since; $("#eDue").value = v.due; $("#eNote").value = v.note;
     $("#dCart").value = v.cart; $("#dLabel").value = v.label; $("#dId").value = v.id; $("#dOs").value = v.os; $("#dMdm").value = v.mdm;
     $("#eDev").open = !x; $("#eDel").hidden = !x; resetDel();
@@ -190,7 +200,7 @@
     $("#ePeople").hidden = !people;
     $("#eReturn").hidden = !people || !curKey;
     if (people && !$("#eSince").value) $("#eSince").value = today();
-    $("#eNote").placeholder = s === "repair" ? "請寫故障情形、送修日期或單號…" : s === "unknown" ? "例：最後看到在哪裡、誰可能知道…" : s === "scrap" ? "例：報廢原因、報廢日期…" : "例：螢幕有裂痕、充電孔鬆動、送修單號 A123…";
+    $("#eNote").placeholder = curIsKey ? (s === "unknown" ? "例：最後是誰借的、可能放在哪裡…" : "例：第五節借去 3 樓藝文教室、還鑰匙時順便檢查充電…") : s === "repair" ? "請寫故障情形、送修日期或單號…" : s === "unknown" ? "例：最後看到在哪裡、誰可能知道…" : s === "scrap" ? "例：報廢原因、報廢日期…" : "例：螢幕有裂痕、充電孔鬆動、送修單號 A123…";
   }
   async function saveEdit(status){
     status = status || curStatus;
@@ -209,7 +219,7 @@
     try {
       const j = await call("save", { key:curKey, tablet:x });
       setItems(j.tablets); render();
-      hide("#mEdit"); toast(`${nameOf(x)} 已存成「${S[status]}」`);
+      hide("#mEdit"); toast(`${nameOf(x)} 已存成「${L(status, isKey(x.cart))}」`);
     } catch(e){ if (e.auth) return logout("密碼不對或已更改，請重新登入"); err("#eErr", e.message); }
     finally { btn.disabled = false; btn.textContent = "儲存"; }
   }
@@ -299,6 +309,7 @@
     $("#cId").textContent = $("#eId").textContent;
     const b = $("#eBorrower").value.trim();
     $("#cWho").textContent = b ? `借用人：${b}` : "";
+    $("#cWhat").textContent = curIsKey ? "會清掉借用人和日期，改成「在架上」。" : "會清掉借用人和日期，改成「可借用」。";
     show("#mConfirm");
   };
   $("#cOk").onclick = () => { hide("#mConfirm"); $("#eBorrower").value = ""; $("#eSince").value = ""; $("#eDue").value = ""; saveEdit("free"); };

@@ -199,11 +199,11 @@ textarea.in{min-height:84px;resize:vertical}
         <button class="scrap" data-s="scrap">報廢</button>
       </div>
       <div id="ePeople">
-        <label class="f">借用人（老師或學生）</label>
+        <label class="f" id="eWhoLbl">借用人（老師或學生）</label>
         <input class="in" id="eBorrower" placeholder="例：王小明老師、70102 王小明">
         <div class="row2">
           <div><label class="f">借出日期</label><input class="in" id="eSince" type="date"></div>
-          <div><label class="f">預計歸還（不確定可不填）</label><input class="in" id="eDue" type="date"></div>
+          <div id="eDueBox"><label class="f">預計歸還（不確定可不填）</label><input class="in" id="eDue" type="date"></div>
         </div>
         <div class="quick" id="eQuick">
           <button data-d="0">今天還</button><button data-d="7">一週</button><button data-d="30">一個月</button><button data-term>到學期末</button><button data-none>不確定</button>
@@ -226,7 +226,7 @@ textarea.in{min-height:84px;resize:vertical}
         <div style="margin-top:12px"><button class="btn danger" id="eDel">🗑 刪除這台</button></div>
       </details>
       <div class="err" id="eErr"></div>
-      <details class="hist" id="eHist"><summary>📜 這台的借用紀錄</summary><ul></ul></details>
+      <details class="hist" id="eHist"><summary id="eHistT">📜 這台的借用紀錄</summary><ul></ul></details>
     </div>
     <div class="ft">
       <button class="btn" id="eReturn" style="margin-right:auto">✅ 已歸還</button>
@@ -256,7 +256,7 @@ textarea.in{min-height:84px;resize:vertical}
       <div style="font-size:40px">✅</div>
       <h2 style="margin:8px 0 6px;font-size:22px">確定 <span id="cId"></span> 已歸還？</h2>
       <p class="hint" id="cWho" style="margin:0"></p>
-      <p class="hint" style="margin:6px 0 0">會清掉借用人和日期，改成「可借用」。</p>
+      <p class="hint" id="cWhat" style="margin:6px 0 0">會清掉借用人和日期，改成「可借用」。</p>
     </div>
     <div class="ft" style="justify-content:center">
       <button class="btn" data-close style="min-width:110px">取消</button>
@@ -268,6 +268,6 @@ textarea.in{min-height:84px;resize:vertical}
 <div class="toast" id="toast"></div>
 
 <script src="config.js?v=2"></script>
-<script src="app.js?v=6"></script>
+<script src="app.js?v=7"></script>
 </body>
 </html>
