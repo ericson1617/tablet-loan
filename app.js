@@ -98,8 +98,10 @@
       } else if (action === "log"){
         return { log: log.filter(l => l.key === extra.key).slice(-40).reverse() };
       }
+      if (action === "people"){ store("tl-people", JSON.stringify(extra.people)); }
       store("tl-demo", JSON.stringify(d)); store("tl-demolog", JSON.stringify(log.slice(-500)));
-      return { tablets:d };
+      let pp = null; try { pp = JSON.parse(store("tl-people") || "null"); } catch(e){}
+      return { tablets:d, people: pp || ["王小明老師", "資訊組", "70102 王小明"] };
     }
     const r = await fetch(API, { method:"POST", body: JSON.stringify({ action, password:pass, ...extra }) });
     const j = await r.json();
@@ -108,7 +110,7 @@
   }
 
   async function refresh(quiet){
-    try { const j = await call("list"); setItems(j.tablets); render(); }
+    try { const j = await call("list"); setItems(j.tablets); setPeople(j.people); render(); }
     catch(e){ if (e.auth){ logout("密碼不對或已更改，請重新登入"); return; } if (!quiet) toast("讀取失敗：" + e.message); }
   }
 
@@ -130,7 +132,7 @@
     $("#cartList").innerHTML = cartOrder.map(c => `<option value="${esc(c)}">`).join("");
     const uniq = f => [...new Set(items.map(f).filter(Boolean))].map(v => `<option value="${esc(v)}">`).join("");
     $("#osList").innerHTML = uniq(x => x.os); $("#mdmList").innerHTML = uniq(x => x.mdm);
-    drawList();
+    drawList(); drawSide();
   }
 
   function drawList(){
@@ -254,12 +256,44 @@
     catch(e){ err("#dErr", e.message); b.disabled = false; b.textContent = "↩ 復原"; }
   }
 
+  /* ---------- 常用借用人（右側清單，點一下複製） ---------- */
+  let people = null, editPeople = false;
+  function setPeople(p){ people = Array.isArray(p) ? p : null; if (people) store("tl-pcache", JSON.stringify(people)); }
+  try { people = JSON.parse(store("tl-pcache") || "null"); } catch(e){}
+  function drawSide(){
+    const box = $("#side");
+    if (!people){ box.innerHTML = `<h4>👥 常用借用人</h4><p class="hint">後台還是舊版，請更新 Apps Script 並重新部署（新版本）後才能使用。</p>`; return; }
+    box.innerHTML = `<div class="sidehd"><h4>👥 常用借用人</h4><button class="lnk" id="pEdit">${editPeople ? "完成" : "✏️ 編輯"}</button></div>
+      <p class="hint">${editPeople ? "按 × 移除，下面輸入名字新增" : "點名字就複製"}</p>
+      <div class="plist">${people.map((n, i) => `<button class="pp" data-copy="${esc(n)}">${esc(n)}${editPeople ? `<span class="px" data-pdel="${i}">×</span>` : ""}</button>`).join("") || `<span class="hint">還沒有常用借用人</span>`}</div>
+      ${editPeople ? `<div class="padd"><input class="in" id="pNew" placeholder="例：70102 王小明"><button class="btn primary" id="pAdd">＋</button></div>` : ""}`;
+    $("#pEdit").onclick = () => { editPeople = !editPeople; drawSide(); };
+    if (editPeople){
+      const add = () => { const v = $("#pNew").value.trim(); if (!v) return; if (!people.includes(v)) savePeople([...people, v]); else $("#pNew").value = ""; };
+      $("#pAdd").onclick = add; $("#pNew").onkeydown = e => { if (e.key === "Enter") add(); }; $("#pNew").focus();
+    }
+    drawPeopleChips();
+  }
+  function drawPeopleChips(){
+    $("#ePeopleChips").innerHTML = people && people.length ? `<span class="hint">常用：</span>` + people.map(n => `<button data-fill="${esc(n)}">${esc(n)}</button>`).join("") : "";
+  }
+  async function savePeople(list){
+    const old = people; people = list; drawSide();
+    try { const j = await call("people", { people:list }); setPeople(j.people); drawSide(); }
+    catch(e){ people = old; drawSide(); toast("儲存失敗：" + e.message); }
+  }
+  async function copyText(t){
+    try { await navigator.clipboard.writeText(t); }
+    catch(e){ const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); } catch(_){} a.remove(); }
+    toast(`已複製：${t}`);
+  }
+
   /* ---------- 登入 ---------- */
   async function login(){
     pass = $("#lgPass").value;
     if (!pass) return err("#lgErr", "請輸入密碼");
     const b = $("#lgGo"); b.disabled = true; b.textContent = "登入中…";
-    try { const j = await call("list"); store("tl-pass", pass); setItems(j.tablets); enter(); }
+    try { const j = await call("list"); store("tl-pass", pass); setItems(j.tablets); setPeople(j.people); enter(); }
     catch(e){ err("#lgErr", e.message); }
     finally { b.disabled = false; b.textContent = "登入"; }
   }
@@ -300,6 +334,9 @@
     if (t.closest("[data-close]") || t.classList.contains("mask")){ t.closest(".mask").classList.remove("show"); return; }
     const sb = t.closest("#eSt button"); if (sb){ setStatus(sb.dataset.s); return; }
     const rs = t.closest("[data-restore]"); if (rs){ restoreOne(rs); return; }
+    const pd = t.closest("[data-pdel]"); if (pd){ savePeople(people.filter((_, i) => i !== +pd.dataset.pdel)); return; }
+    const cp = t.closest("[data-copy]"); if (cp){ if (!editPeople) copyText(cp.dataset.copy); return; }
+    const fl = t.closest("[data-fill]"); if (fl){ $("#eBorrower").value = fl.dataset.fill; return; }
     const q = t.closest("#eQuick button");
     if (q){ $("#eDue").value = q.dataset.none !== undefined ? "" : q.dataset.term !== undefined ? termEnd() : today(+q.dataset.d); return; }
   });
@@ -325,7 +362,7 @@
   if (CFG.TITLE){ $("#title").textContent = CFG.TITLE; document.title = CFG.TITLE; }
   if (DEMO){
     $("#notice").innerHTML = `<div class="notice">🧪 示範模式：資料只存在這台電腦的瀏覽器，換電腦就看不到。接上 Google 試算表後，大家看到的就會是同一份。</div>`;
-    setItems(demoData()); enter();
+    setItems(demoData()); call("list").then(j => { setPeople(j.people); drawSide(); }); enter();
   } else if (pass){
     try { setItems(JSON.parse(store("tl-cache") || "[]")); } catch(e){}
     enter(); refresh();
