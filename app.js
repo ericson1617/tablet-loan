@@ -264,7 +264,7 @@
     const box = $("#side");
     if (!people){ box.innerHTML = `<h4>👥 常用借用人</h4><p class="hint">後台還是舊版，請更新 Apps Script 並重新部署（新版本）後才能使用。</p>`; return; }
     box.innerHTML = `<div class="sidehd"><h4>👥 常用借用人</h4><button class="lnk" id="pEdit">${editPeople ? "完成" : "✏️ 編輯"}</button></div>
-      <p class="hint">${editPeople ? "按 × 移除，下面輸入名字新增" : "點名字就複製"}</p>
+      <p class="hint">${editPeople ? "點名字複製，按 × 移除，下面輸入名字新增" : "點名字就複製"}</p>
       <div class="plist">${people.map((n, i) => `<button class="pp" data-copy="${esc(n)}">${esc(n)}${editPeople ? `<span class="px" data-pdel="${i}">×</span>` : ""}</button>`).join("") || `<span class="hint">還沒有常用借用人</span>`}</div>
       ${editPeople ? `<div class="padd"><input class="in" id="pNew" placeholder="例：70102 王小明"><button class="btn primary" id="pAdd">＋</button></div>` : ""}`;
     $("#pEdit").onclick = () => { editPeople = !editPeople; drawSide(); };
@@ -283,9 +283,15 @@
     catch(e){ people = old; drawSide(); toast("儲存失敗：" + e.message); }
   }
   async function copyText(t){
-    try { await navigator.clipboard.writeText(t); }
-    catch(e){ const a = document.createElement("textarea"); a.value = t; document.body.appendChild(a); a.select(); try { document.execCommand("copy"); } catch(_){} a.remove(); }
-    toast(`已複製：${t}`);
+    let ok = false;
+    try { if (navigator.clipboard && window.isSecureContext){ await navigator.clipboard.writeText(t); ok = true; } } catch(e){}
+    if (!ok){
+      const a = document.createElement("textarea"); a.value = t; a.setAttribute("readonly", ""); a.style.cssText = "position:fixed;top:0;left:0;opacity:0";
+      document.body.appendChild(a); a.select(); a.setSelectionRange(0, t.length);
+      try { ok = document.execCommand("copy"); } catch(_){}
+      a.remove();
+    }
+    toast(ok ? `已複製：${t}` : `複製失敗，請手動選取：${t}`);
   }
 
   /* ---------- 登入 ---------- */
@@ -335,7 +341,7 @@
     const sb = t.closest("#eSt button"); if (sb){ setStatus(sb.dataset.s); return; }
     const rs = t.closest("[data-restore]"); if (rs){ restoreOne(rs); return; }
     const pd = t.closest("[data-pdel]"); if (pd){ savePeople(people.filter((_, i) => i !== +pd.dataset.pdel)); return; }
-    const cp = t.closest("[data-copy]"); if (cp){ if (!editPeople) copyText(cp.dataset.copy); return; }
+    const cp = t.closest("[data-copy]"); if (cp){ copyText(cp.dataset.copy); return; }
     const fl = t.closest("[data-fill]"); if (fl){ $("#eBorrower").value = fl.dataset.fill; return; }
     const q = t.closest("#eQuick button");
     if (q){ $("#eDue").value = q.dataset.none !== undefined ? "" : q.dataset.term !== undefined ? termEnd() : today(+q.dataset.d); return; }
